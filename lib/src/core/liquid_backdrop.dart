@@ -166,11 +166,7 @@ class RenderLiquidBackdrop extends RenderProxyBox {
 
     final filter = ui.ImageFilter.compose(
       outer: ui.ImageFilter.shader(_shader),
-      inner: ui.ImageFilter.blur(
-        sigmaX: _blur,
-        sigmaY: _blur,
-        tileMode: TileMode.mirror,
-      ),
+      inner: ui.ImageFilter.blur(sigmaX: _blur, sigmaY: _blur),
     );
 
     layer ??= BackdropFilterLayer();

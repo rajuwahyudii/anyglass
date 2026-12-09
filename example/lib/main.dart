@@ -31,6 +31,8 @@ class _DemoAppState extends State<DemoApp> {
     return MaterialApp(
       title: 'anyglass',
       debugShowCheckedModeBanner: false,
+      // Keeps glass blurred at the ends of lists (no Android stretch).
+      scrollBehavior: const AnyGlassScrollBehavior(),
       // One line: makes bars, cards, buttons and inputs transparent.
       theme: AnyGlass.materialTheme(base),
       builder: (context, child) => AnyGlassTheme(data: glass, child: child!),
@@ -82,23 +84,36 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ).glass(),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: AnyGlassNavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.layers), label: 'Widgets'),
-          NavigationDestination(icon: Icon(Icons.photo), label: 'Photo'),
-          NavigationDestination(
+          AnyGlassNavigationDestination(
+            icon: Icon(Icons.layers_outlined),
+            selectedIcon: Icon(Icons.layers),
+            label: 'Widgets',
+          ),
+          AnyGlassNavigationDestination(
+            icon: Icon(Icons.photo_outlined),
+            selectedIcon: Icon(Icons.photo),
+            label: 'Photo',
+          ),
+          AnyGlassNavigationDestination(
             icon: Icon(Icons.phone_iphone),
             label: 'Cupertino',
           ),
+          AnyGlassNavigationDestination(
+            icon: Icon(Icons.search),
+            label: 'Search',
+          ),
         ],
-      ).glass(borderRadius: BorderRadius.zero),
+      ),
       body: Backdrop(
         child: switch (_tab) {
           0 => _widgetsTab(context),
           1 => const _PhotoTab(),
-          _ => const _CupertinoTab(),
+          2 => const _CupertinoTab(),
+          _ => const SizedBox.expand(),
         },
       ),
     );

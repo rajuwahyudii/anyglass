@@ -157,6 +157,87 @@ void main() {
     });
   });
 
+  group('AnyGlassNavigationBar', () {
+    Widget bar(ValueChanged<int> onSelect, int selected) => MaterialApp(
+      home: Scaffold(
+        extendBody: true,
+        bottomNavigationBar: AnyGlassNavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: onSelect,
+          destinations: const [
+            AnyGlassNavigationDestination(
+              icon: Icon(Icons.today),
+              label: 'Today',
+            ),
+            AnyGlassNavigationDestination(
+              icon: Icon(Icons.games),
+              label: 'Games',
+            ),
+            AnyGlassNavigationDestination(
+              icon: Icon(Icons.apps),
+              label: 'Apps',
+            ),
+            AnyGlassNavigationDestination(
+              icon: Icon(Icons.search),
+              label: 'Search',
+            ),
+          ],
+        ),
+      ),
+    );
+
+    testWidgets('tap selects a tab', (tester) async {
+      var selected = 0;
+      await tester.pumpWidget(bar((i) => selected = i, 0));
+      await tester.tap(find.text('Apps'));
+      await tester.pumpAndSettle();
+      expect(selected, 2);
+    });
+
+    testWidgets('sliding the lens selects the tab it is released on', (
+      tester,
+    ) async {
+      var selected = 0;
+      await tester.pumpWidget(bar((i) => selected = i, 0));
+      final from = tester.getCenter(find.text('Today'));
+      final to = tester.getCenter(find.text('Search'));
+      final gesture = await tester.startGesture(from);
+      await gesture.moveTo(Offset((from.dx + to.dx) / 2, from.dy));
+      await tester.pump();
+      expect(selected, 0, reason: 'nothing is selected while sliding');
+      await gesture.moveTo(to);
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(selected, 3);
+    });
+
+    testWidgets('semantics: one selected button per tab, 48 dp tall', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(bar((_) {}, 1));
+      expect(
+        tester.getSemantics(find.text('Games')),
+        matchesSemantics(
+          label: 'Games',
+          isButton: true,
+          isSelected: true,
+          hasSelectedState: true,
+          isInMutuallyExclusiveGroup: true,
+          isEnabled: true,
+          hasEnabledState: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSize(find.byType(AnyGlassNavigationBar)).height,
+        greaterThanOrEqualTo(48),
+      );
+      handle.dispose();
+    });
+  });
+
   group('AnyGlassPlaceholder', () {
     testWidgets('animates, and stops when motion is reduced', (tester) async {
       await tester.pumpWidget(

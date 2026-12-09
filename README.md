@@ -191,6 +191,21 @@ images.
 - Blur is capped by `AnyGlassThemeData.maxBlur` (30 by default).
 - Measure with `flutter run --profile` on a real mid-range Android phone.
 
+### Glass inside lists on Android
+
+On Android with Impeller, Flutter draws the overscroll stretch by passing the
+whole list through an image filter. While the list stretches, blur inside it
+cannot see what is behind the list, so glass flashes unblurred at the top and
+bottom. Replace the stretch with a glow (or a bounce):
+
+```dart
+MaterialApp(scrollBehavior: const AnyGlassScrollBehavior())
+// or per list:
+ScrollConfiguration(behavior: const AnyGlassScrollBehavior(bounce: true), child: list)
+```
+
+In debug mode `anyglass` prints a hint when it detects this case.
+
 ## Accessibility
 
 - High contrast: every glass renders solid.
@@ -201,8 +216,8 @@ images.
 
 ## Limitations
 
-- `liquid` is experimental. It is only used with Impeller and is designed for
-  elements that do not scroll; elsewhere it falls back to `frosted`.
+- `liquid` is experimental. It is only used with Impeller, outside scroll
+  views; elsewhere it falls back to `frosted`.
 - Popup menus, dropdown menus and tooltips are not glass yet.
 - `CupertinoTabScaffold` requires a `CupertinoTabBar` and cannot take a
   wrapped bar.

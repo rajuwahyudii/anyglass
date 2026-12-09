@@ -6,7 +6,7 @@ import '../core/anyglass_quality.dart';
 /// A slider whose thumb is a glass lens that grows while dragged.
 ///
 /// The thumb asks for [AnyGlassQuality.liquid] by default, so it refracts
-/// on Impeller and is frosted elsewhere.
+/// on Impeller and is frosted elsewhere, including inside scroll views.
 class AnyGlassSlider extends StatefulWidget {
   /// Creates a slider.
   const AnyGlassSlider({

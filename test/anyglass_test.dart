@@ -44,6 +44,63 @@ void main() {
       expect(backdrops, findsOneWidget);
     });
 
+    testWidgets('Card.glass() hugs the card: margin outside, same shape', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          const Card(
+            child: SizedBox(width: 100, height: 50),
+          ).glass(quality: AnyGlassQuality.frosted),
+        ),
+      );
+      final clip = tester.renderObject<RenderBox>(
+        find
+            .descendant(
+              of: find.byType(AnyGlass),
+              matching: find.byType(ClipRRect),
+            )
+            .first,
+      );
+      final card = tester.renderObject<RenderBox>(find.byType(Card));
+      // Glass and card are the same size; the 4 px margin is outside.
+      expect(clip.size, const Size(100, 50));
+      expect(card.size, const Size(100, 50));
+      expect(tester.getSize(find.byType(AnyGlass)), const Size(108, 58));
+    });
+
+    testWidgets('button glass hugs the 40 dp shape, keeps a 48 dp target', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        app(
+          OutlinedButton(
+            onPressed: () => taps++,
+            child: const Text('Outlined'),
+          ).glass(quality: AnyGlassQuality.frosted),
+        ),
+      );
+      final glass = tester.renderObject<RenderBox>(
+        find
+            .descendant(
+              of: find.byType(AnyGlass),
+              matching: find.byType(ClipPath),
+            )
+            .first,
+      );
+      expect(glass.size.height, 40);
+      expect(tester.getSize(find.byType(AnyGlass)).height, 48);
+
+      // A tap in the 4 dp band above the glass still presses the button.
+      final top = tester.getTopLeft(find.byType(AnyGlass));
+      final center = tester.getCenter(find.byType(AnyGlass));
+      await tester.tapAt(Offset(center.dx, top.dy + 2));
+      expect(taps, 1);
+      await tester.tap(find.text('Outlined'));
+      expect(taps, 2);
+    });
+
     testWidgets('high contrast renders solid, without blur', (tester) async {
       await tester.pumpWidget(
         app(const AnyGlass(child: Text('Hi')), highContrast: true),
@@ -173,6 +230,49 @@ void main() {
         ),
       );
       handle.dispose();
+    });
+  });
+
+  group('AnyGlassScrollBehavior', () {
+    Widget list(ScrollBehavior? behavior) {
+      final view = ListView(
+        children: const [AnyGlass(child: SizedBox(height: 100))],
+      );
+      return MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        home: Scaffold(
+          body: behavior == null
+              ? view
+              : ScrollConfiguration(behavior: behavior, child: view),
+        ),
+      );
+    }
+
+    testWidgets('Android default stretches (the problem case)', (tester) async {
+      await tester.pumpWidget(list(null));
+      expect(find.byType(StretchingOverscrollIndicator), findsOneWidget);
+    });
+
+    testWidgets('replaces the stretch with a glow', (tester) async {
+      await tester.pumpWidget(list(const AnyGlassScrollBehavior()));
+      expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+      expect(find.byType(GlowingOverscrollIndicator), findsOneWidget);
+    });
+
+    testWidgets('bounce: no indicator, bouncing physics', (tester) async {
+      await tester.pumpWidget(list(const AnyGlassScrollBehavior(bounce: true)));
+      expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+      expect(find.byType(GlowingOverscrollIndicator), findsNothing);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      var physics = position.physics as ScrollPhysics?;
+      var bounces = false;
+      while (physics != null) {
+        if (physics is BouncingScrollPhysics) bounces = true;
+        physics = physics.parent;
+      }
+      expect(bounces, true);
     });
   });
 

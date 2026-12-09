@@ -31,7 +31,8 @@ import 'shaders.dart';
 /// * inside a vertical scroll view, glass without an explicit [quality]
 ///   renders solid (see [AnyGlassThemeData.solidInScrollables]);
 /// * glass inside glass renders a tint only, to avoid a double blur;
-/// * [AnyGlassQuality.liquid] falls back to frosted without Impeller.
+/// * [AnyGlassQuality.liquid] falls back to frosted without Impeller and
+///   inside scroll views.
 class AnyGlass extends StatefulWidget {
   /// Creates a glass surface around [child].
   const AnyGlass({
@@ -188,7 +189,12 @@ class _AnyGlassState extends State<AnyGlass> {
     if (blur <= 0 && quality == AnyGlassQuality.frosted) {
       return AnyGlassRenderMode.tint;
     }
-    if (quality == AnyGlassQuality.liquid && AnyGlassShaders.supported) {
+    // The refraction shader needs the glass position, which is read at paint
+    // time. Scrolling moves retained layers without repainting them, so the
+    // position goes stale: liquid is never used inside a scroll view.
+    if (quality == AnyGlassQuality.liquid &&
+        AnyGlassShaders.supported &&
+        Scrollable.maybeOf(context) == null) {
       if (AnyGlassShaders.program != null) return AnyGlassRenderMode.liquid;
       AnyGlassShaders.load();
     }
@@ -198,6 +204,55 @@ class _AnyGlassState extends State<AnyGlass> {
   @override
   Widget build(BuildContext context) {
     Widget content = widget.child;
+    EdgeInsetsGeometry? outerMargin;
+    ShapeBorder? cardShape;
+    final child = widget.child;
+    if (child is Card && widget.enabled) {
+      // A Card has its own margin and corner radius. Put the margin outside
+      // the glass and follow the card's shape, so the glass hugs the card.
+      final cardTheme = CardTheme.of(context);
+      final material3 = Theme.of(context).useMaterial3;
+      cardShape =
+          child.shape ??
+          cardTheme.shape ??
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(material3 ? 12 : 4),
+          );
+      if (child.margin == null) {
+        outerMargin = cardTheme.margin ?? const EdgeInsets.all(4);
+        content = Theme(
+          data: Theme.of(
+            context,
+          ).copyWith(cardTheme: cardTheme.copyWith(margin: EdgeInsets.zero)),
+          child: child,
+        );
+      }
+    }
+    VoidCallback? outerTap;
+    var buttonTarget = false;
+    var rimFromChild = false;
+    if (child is ButtonStyleButton && widget.enabled) {
+      // Material pads buttons to a 48 dp touch target around a 40 dp shape,
+      // so glass around the padded box shows a second outline inside it.
+      // Shrink the button to its shape, put the glass on that, and restore
+      // the 48 dp target outside the glass.
+      final theme = Theme.of(context);
+      final targetSize =
+          child.style?.tapTargetSize ?? theme.materialTapTargetSize;
+      if (targetSize == MaterialTapTargetSize.padded) {
+        buttonTarget = true;
+        outerTap = child.onPressed;
+        content = Theme(
+          data: theme.copyWith(
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: child,
+        );
+      }
+      cardShape = const StadiumBorder();
+      // An outlined button already draws a rim of its own.
+      rimFromChild = child is OutlinedButton;
+    }
     if (widget.padding != null) {
       content = Padding(padding: widget.padding!, child: content);
     }
@@ -230,10 +285,12 @@ class _AnyGlassState extends State<AnyGlass> {
 
     final rimOpacity = math.min(
       1.0,
-      (widget.rimOpacity ?? theme.rimOpacity) * (_focused ? 2 : 1),
+      (widget.rimOpacity ?? (rimFromChild ? 0.0 : theme.rimOpacity)) *
+          (_focused ? 2 : 1),
     );
     final shape =
         widget.shape ??
+        (widget.borderRadius == null ? cardShape : null) ??
         RoundedRectangleBorder(
           borderRadius: widget.borderRadius ?? theme.borderRadius,
         );
@@ -258,12 +315,12 @@ class _AnyGlassState extends State<AnyGlass> {
         _releaseShader();
       case AnyGlassRenderMode.frosted:
         _releaseShader();
+        // A plain blur with the engine's default tile mode, as
+        // CupertinoNavigationBar uses. On Impeller (Pixel 7), a bounded blur
+        // kept its bounds from the top of a list and cut the blur off after
+        // scrolling, and TileMode.mirror made it flicker.
         content = BackdropFilter.grouped(
-          filter: ui.ImageFilter.blur(
-            sigmaX: blur,
-            sigmaY: blur,
-            tileMode: TileMode.mirror,
-          ),
+          filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
           child: content,
         );
       case AnyGlassRenderMode.liquid:
@@ -279,6 +336,11 @@ class _AnyGlassState extends State<AnyGlass> {
         );
     }
 
+    assert(() {
+      if (mode.readsBackdrop) _debugWarnAboutStretch(context);
+      return true;
+    }());
+
     content = _clip(shape, textDirection, content);
 
     if (widget.highlightOnFocus) {
@@ -292,7 +354,39 @@ class _AnyGlassState extends State<AnyGlass> {
         child: content,
       );
     }
+    if (outerMargin != null) {
+      content = Padding(padding: outerMargin, child: content);
+    }
+    if (buttonTarget) {
+      content = GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTap: outerTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Center(widthFactor: 1, heightFactor: 1, child: content),
+        ),
+      );
+    }
     return content;
+  }
+
+  static bool _debugWarnedAboutStretch = false;
+
+  static void _debugWarnAboutStretch(BuildContext context) {
+    if (_debugWarnedAboutStretch || !AnyGlassShaders.supported) return;
+    if (context
+            .findAncestorWidgetOfExactType<StretchingOverscrollIndicator>() ==
+        null) {
+      return;
+    }
+    _debugWarnedAboutStretch = true;
+    debugPrint(
+      'anyglass: blurred glass inside a list with the Android stretch '
+      'overscroll flashes unblurred at the ends of the list on Impeller. '
+      'Wrap the list in ScrollConfiguration(behavior: '
+      'const AnyGlassScrollBehavior()) to keep the blur.',
+    );
   }
 
   void _releaseShader() {

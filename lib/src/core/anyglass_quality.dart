@@ -19,9 +19,9 @@ enum AnyGlassQuality {
 
   /// A blurred backdrop bent at the rim by a fragment shader.
   ///
-  /// Needs Impeller. Falls back to [frosted] when Impeller is not available
-  /// or while the shader is still loading. Meant for floating elements that
-  /// do not scroll.
+  /// Needs Impeller. Falls back to [frosted] when Impeller is not available,
+  /// while the shader is still loading, and inside scroll views. Meant for
+  /// floating elements that do not scroll.
   liquid,
 }
 
