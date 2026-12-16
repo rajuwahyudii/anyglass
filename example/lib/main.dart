@@ -18,6 +18,8 @@ class DemoApp extends StatefulWidget {
 class _DemoAppState extends State<DemoApp> {
   bool _dark = false;
   AnyGlassQuality _quality = AnyGlassQuality.frosted;
+  bool _liquidPress = true;
+  bool _liquidControls = true;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +27,11 @@ class _DemoAppState extends State<DemoApp> {
       colorSchemeSeed: Colors.indigo,
       brightness: _dark ? Brightness.dark : Brightness.light,
     );
-    final glass = AnyGlassThemeData.fallback(
-      base.brightness,
-    ).copyWith(quality: _quality);
+    final glass = AnyGlassThemeData.fallback(base.brightness).copyWith(
+      quality: _quality,
+      liquidPress: _liquidPress,
+      liquidControls: _liquidControls,
+    );
     return MaterialApp(
       title: 'anyglass',
       debugShowCheckedModeBanner: false,
@@ -39,8 +43,12 @@ class _DemoAppState extends State<DemoApp> {
       home: HomePage(
         dark: _dark,
         quality: _quality,
+        liquidPress: _liquidPress,
+        liquidControls: _liquidControls,
         onDark: (v) => setState(() => _dark = v),
         onQuality: (q) => setState(() => _quality = q),
+        onLiquidPress: (v) => setState(() => _liquidPress = v),
+        onLiquidControls: (v) => setState(() => _liquidControls = v),
       ),
     );
   }
@@ -51,13 +59,21 @@ class HomePage extends StatefulWidget {
     super.key,
     required this.dark,
     required this.quality,
+    required this.liquidPress,
     required this.onDark,
     required this.onQuality,
+    required this.liquidControls,
+    required this.onLiquidPress,
+    required this.onLiquidControls,
   });
 
   final bool dark;
   final AnyGlassQuality quality;
+  final bool liquidPress;
   final ValueChanged<bool> onDark;
+  final bool liquidControls;
+  final ValueChanged<bool> onLiquidPress;
+  final ValueChanged<bool> onLiquidControls;
   final ValueChanged<AnyGlassQuality> onQuality;
 
   @override
@@ -154,6 +170,18 @@ class _HomePageState extends State<HomePage> {
           ).glass(quality: q),
         ]),
         _Section('Buttons', [
+          Row(
+            children: [
+              const Expanded(child: Text('Liquid press effect')),
+              AnyGlassSwitch(
+                value: widget.liquidPress,
+                quality: q,
+                semanticLabel: 'Liquid press effect',
+                onChanged: widget.onLiquidPress,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -187,6 +215,17 @@ class _HomePageState extends State<HomePage> {
           ).glass(shape: const StadiumBorder(), quality: q),
         ]),
         _Section('Controls', [
+          Row(
+            children: [
+              const Expanded(child: Text('Liquid controls (iOS style)')),
+              AnyGlassSwitch(
+                value: widget.liquidControls,
+                quality: q,
+                semanticLabel: 'Liquid controls',
+                onChanged: widget.onLiquidControls,
+              ),
+            ],
+          ),
           Row(
             children: [
               const Expanded(child: Text('Wi-Fi')),

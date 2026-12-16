@@ -12,7 +12,11 @@ Card(child: Text('Hello')).glass();        // any widget
 AnyGlass(child: MyExistingAppBar());       // the same, as a wrapper
 ```
 
-<!-- TODO: before/after GIF -->
+<p>
+  <img src="https://raw.githubusercontent.com/rajuwahyudii/anyglass/main/screenshots/widgets.png" alt="Widgets turned into glass" width="240">
+  <img src="https://raw.githubusercontent.com/rajuwahyudii/anyglass/main/screenshots/liquid_controls.png" alt="Liquid slider thumb, held" width="240">
+  <img src="https://raw.githubusercontent.com/rajuwahyudii/anyglass/main/screenshots/dark.png" alt="Dark mode" width="240">
+</p>
 
 ## Features
 
@@ -28,6 +32,8 @@ AnyGlass(child: MyExistingAppBar());       // the same, as a wrapper
 - **Fast by default**: glass inside a vertical scroll view renders solid,
   glass inside glass renders a tint only, blur is capped, and
   `AnyGlassScope` lets sibling glass share one backdrop read.
+- **Liquid press effect** for buttons, optional: `liquidPress: true` per
+  widget or `AnyGlassThemeData(liquidPress: true)` for the whole app.
 - **Accessible**: high contrast switches to solid, reduce motion stops glass
   animations, semantics of the wrapped widget are kept, controls have 48 dp
   touch targets.
@@ -87,6 +93,31 @@ ElevatedButton(style: AnyGlass.buttonStyle(), onPressed: go, child: Text('Go'))
 TextField(decoration: AnyGlass.inputDecoration(hintText: 'Search'))
     .glass(shape: StadiumBorder()); // the rim brightens while focused
 ```
+
+### Liquid press effect
+
+Glass around a button can react to touch like liquid: it swells on a spring
+while pressed, leans toward the finger, lights up under it and wobbles back
+on release. While pressed it also refracts (the `liquid` tier) where Impeller
+supports it. Off by default; turn it on per widget or for every button:
+
+```dart
+ElevatedButton(onPressed: go, child: Text('Go'))
+    .glass(shape: StadiumBorder(), liquidPress: true);
+
+AnyGlassTheme(
+  data: AnyGlassThemeData(liquidPress: true), // every glass button
+  child: MyApp(),
+);
+
+IconButton(icon: Icon(Icons.share), onPressed: share)
+    .glass(shape: CircleBorder(), liquidPress: false); // opt one out
+```
+
+The theme switch only affects buttons (Material buttons, `IconButton`,
+`FloatingActionButton`, `CupertinoButton`); cards, dialogs and bars stay
+still unless they set `liquidPress: true` themselves. Disabled buttons never
+react, and with reduce motion on only the light shows.
 
 ### Bars
 
@@ -154,6 +185,19 @@ AnyGlassSegmented<String>(
 );
 ```
 
+#### Liquid controls (iOS style)
+
+The thumbs of `AnyGlassSwitch`, `AnyGlassSlider`, `AnyGlassSegmented` and
+`AnyGlassNavigationBar` are white pills at rest. While held they swell into
+a clear lens that refracts the track under it, stretch when they move fast
+and wobble back on release. On by default; turn it off for the app or per
+control:
+
+```dart
+AnyGlassTheme(data: AnyGlassThemeData(liquidControls: false), child: MyApp());
+AnyGlassSlider(value: v, onChanged: set, liquid: false);
+```
+
 ### Overlays
 
 ```dart
@@ -216,8 +260,10 @@ In debug mode `anyglass` prints a hint when it detects this case.
 
 ## Limitations
 
-- `liquid` is experimental. It is only used with Impeller, outside scroll
-  views; elsewhere it falls back to `frosted`.
+- `liquid` is experimental and needs Impeller; elsewhere it falls back to
+  `frosted`. Inside scroll views it is only used while a control or a
+  `liquidPress` button is held, since only then is the glass repainted
+  every frame.
 - Popup menus, dropdown menus and tooltips are not glass yet.
 - `CupertinoTabScaffold` requires a `CupertinoTabBar` and cannot take a
   wrapped bar.

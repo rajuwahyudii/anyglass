@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
 
 import '../theme/anyglass_theme.dart';
@@ -9,6 +10,7 @@ import 'anyglass_quality.dart';
 import 'contrast.dart';
 import 'glass_painter.dart';
 import 'liquid_backdrop.dart';
+import 'liquid_press.dart';
 import 'shaders.dart';
 
 /// Turns [child] into glass: blurs what is behind it, then adds a tint, a
@@ -49,6 +51,7 @@ class AnyGlass extends StatefulWidget {
     this.highlightOpacity,
     this.enabled = true,
     this.highlightOnFocus = true,
+    this.liquidPress,
   });
 
   /// The widget shown on the glass.
@@ -90,6 +93,23 @@ class AnyGlass extends StatefulWidget {
   /// Whether the rim brightens while a descendant, such as a text field, has
   /// focus.
   final bool highlightOnFocus;
+
+  /// Whether the glass reacts to touch like liquid: it swells on a spring
+  /// while pressed, leans toward the finger, lights up under it, and wobbles
+  /// back on release. While pressed it also renders
+  /// [AnyGlassQuality.liquid] where that is available.
+  ///
+  /// Null uses [AnyGlassThemeData.liquidPress] when [child] is a button
+  /// (Material buttons, `IconButton`, `FloatingActionButton`,
+  /// `CupertinoButton`), and off for anything else. Disabled buttons
+  /// (`onPressed: null`) never react. With reduce motion on, only the light
+  /// shows.
+  ///
+  /// ```dart
+  /// ElevatedButton(onPressed: go, child: Text('Go'))
+  ///     .glass(shape: StadiumBorder(), liquidPress: true)
+  /// ```
+  final bool? liquidPress;
 
   /// Returns [base] with the backgrounds of bars, cards, buttons and inputs
   /// made transparent, so glass placed around them shows through.
@@ -146,9 +166,50 @@ class AnyGlass extends StatefulWidget {
   State<AnyGlass> createState() => _AnyGlassState();
 }
 
-class _AnyGlassState extends State<AnyGlass> {
+class _AnyGlassState extends State<AnyGlass> with TickerProviderStateMixin {
   bool _focused = false;
   ui.FragmentShader? _shader;
+  final GlobalKey _glassKey = GlobalKey();
+  final GlobalKey _contentKey = GlobalKey();
+  LiquidPressController? _press;
+  bool _pressActive = false;
+
+  LiquidPressController _pressController() {
+    return _press ??= LiquidPressController(
+      vsync: this,
+      glassKey: _glassKey,
+      onActiveChanged: (active) {
+        if (mounted && active != _pressActive) {
+          setState(() => _pressActive = active);
+        }
+      },
+    );
+  }
+
+  void _releasePress() {
+    _press?.dispose();
+    _press = null;
+    _pressActive = false;
+  }
+
+  /// The `onPressed` of [child] when it is a known button: null for other
+  /// widgets, `(callback)` for buttons, where a null callback means disabled.
+  static (VoidCallback?,)? _buttonCallback(Widget child) {
+    return switch (child) {
+      ButtonStyleButton(:final onPressed) => (onPressed,),
+      IconButton(:final onPressed) => (onPressed,),
+      FloatingActionButton(:final onPressed) => (onPressed,),
+      CupertinoButton(:final onPressed) => (onPressed,),
+      _ => null,
+    };
+  }
+
+  bool _resolveLiquidPress(AnyGlassThemeData theme) {
+    final button = _buttonCallback(widget.child);
+    if (button != null && button.$1 == null) return false;
+    // The theme switch is for buttons only; any widget can opt in itself.
+    return widget.liquidPress ?? (theme.liquidPress && button != null);
+  }
 
   @override
   void initState() {
@@ -160,6 +221,7 @@ class _AnyGlassState extends State<AnyGlass> {
   void dispose() {
     AnyGlassShaders.ready.removeListener(_onShaderReady);
     _shader?.dispose();
+    _press?.dispose();
     super.dispose();
   }
 
@@ -169,7 +231,11 @@ class _AnyGlassState extends State<AnyGlass> {
 
   bool _wantsLiquid = false;
 
-  AnyGlassRenderMode _resolveMode(AnyGlassThemeData theme, double blur) {
+  AnyGlassRenderMode _resolveMode(
+    AnyGlassThemeData theme,
+    double blur, {
+    bool pressed = false,
+  }) {
     if (MediaQuery.maybeHighContrastOf(context) ?? false) {
       return AnyGlassRenderMode.solid;
     }
@@ -179,8 +245,10 @@ class _AnyGlassState extends State<AnyGlass> {
         Scrollable.maybeOf(context, axis: Axis.vertical) != null) {
       return AnyGlassRenderMode.solid;
     }
-    final quality = explicit ?? theme.quality;
+    var quality = explicit ?? theme.quality;
     if (quality == AnyGlassQuality.solid) return AnyGlassRenderMode.solid;
+    // A liquid press refracts while it lasts, then drops back.
+    if (pressed) quality = AnyGlassQuality.liquid;
 
     final parent = _AnyGlassMarker.maybeOf(context);
     if (parent != null && parent.mode.readsBackdrop) {
@@ -192,9 +260,14 @@ class _AnyGlassState extends State<AnyGlass> {
     // The refraction shader needs the glass position, which is read at paint
     // time. Scrolling moves retained layers without repainting them, so the
     // position goes stale: liquid is never used inside a scroll view.
+    // A pressed control is the exception: it repaints with every pointer
+    // move and every animation frame, and its press is cancelled as soon as
+    // the list starts to scroll.
     if (quality == AnyGlassQuality.liquid &&
         AnyGlassShaders.supported &&
-        Scrollable.maybeOf(context) == null) {
+        (Scrollable.maybeOf(context) == null ||
+            pressed ||
+            AnyGlassLiquidPermit.of(context))) {
       if (AnyGlassShaders.program != null) return AnyGlassRenderMode.liquid;
       AnyGlassShaders.load();
     }
@@ -261,8 +334,12 @@ class _AnyGlassState extends State<AnyGlass> {
     final theme = AnyGlassTheme.of(context);
     final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
     final blur = math.min(widget.blur ?? theme.blur, theme.maxBlur);
-    _wantsLiquid = (widget.quality ?? theme.quality) == AnyGlassQuality.liquid;
-    final mode = _resolveMode(theme, blur);
+    final liquidPress = _resolveLiquidPress(theme);
+    if (!liquidPress) _releasePress();
+    final pressing = liquidPress && _pressActive;
+    _wantsLiquid =
+        pressing || (widget.quality ?? theme.quality) == AnyGlassQuality.liquid;
+    final mode = _resolveMode(theme, blur, pressed: pressing);
 
     final tint = widget.tint ?? theme.tint;
     var tintOpacity = widget.tintOpacity ?? theme.tintOpacity;
@@ -295,6 +372,21 @@ class _AnyGlassState extends State<AnyGlass> {
           borderRadius: widget.borderRadius ?? theme.borderRadius,
         );
 
+    final press = liquidPress ? _pressController() : null;
+    Widget glassChild = _AnyGlassMarker(mode: mode, child: content);
+    if (press != null) {
+      press.reduceMotion =
+          MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      // Over the tint, under the child: light under the finger.
+      glassChild = CustomPaint(
+        painter: LiquidPressPainter(
+          controller: press,
+          shape: shape,
+          textDirection: textDirection,
+        ),
+        child: glassChild,
+      );
+    }
     content = CustomPaint(
       painter: GlassPainter(
         shape: shape,
@@ -306,8 +398,13 @@ class _AnyGlassState extends State<AnyGlass> {
             ? 0
             : widget.highlightOpacity ?? theme.highlightOpacity,
       ),
-      child: _AnyGlassMarker(mode: mode, child: content),
+      child: glassChild,
     );
+    if (press != null) {
+      // A press swaps the frosted blur for the liquid one. Keep the child's
+      // state across the swap, or the button would lose the tap in progress.
+      content = KeyedSubtree(key: _contentKey, child: content);
+    }
 
     switch (mode) {
       case AnyGlassRenderMode.solid:
@@ -343,6 +440,19 @@ class _AnyGlassState extends State<AnyGlass> {
 
     content = _clip(shape, textDirection, content);
 
+    if (press != null) {
+      content = KeyedSubtree(key: _glassKey, child: content);
+      content = AnimatedBuilder(
+        animation: press.listenable,
+        builder: (context, child) => Transform(
+          alignment: Alignment.center,
+          transform: press.transform(),
+          child: child,
+        ),
+        child: content,
+      );
+    }
+
     if (widget.highlightOnFocus) {
       content = Focus(
         canRequestFocus: false,
@@ -366,6 +476,15 @@ class _AnyGlassState extends State<AnyGlass> {
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           child: Center(widthFactor: 1, heightFactor: 1, child: content),
         ),
+      );
+    }
+    if (press != null) {
+      content = Listener(
+        onPointerDown: press.handleDown,
+        onPointerMove: press.handleMove,
+        onPointerUp: press.handleUp,
+        onPointerCancel: press.handleUp,
+        child: content,
       );
     }
     return content;
@@ -414,6 +533,23 @@ class _AnyGlassState extends State<AnyGlass> {
       child: child,
     );
   }
+}
+
+/// Lets the glass below it refract inside a scroll view.
+///
+/// Internal: used by controls while their thumb is held, when it repaints
+/// every frame anyway. Not exported.
+class AnyGlassLiquidPermit extends InheritedWidget {
+  /// Allows liquid glass in [child].
+  const AnyGlassLiquidPermit({super.key, required super.child});
+
+  /// Whether a permit is above [context].
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AnyGlassLiquidPermit>() !=
+      null;
+
+  @override
+  bool updateShouldNotify(AnyGlassLiquidPermit oldWidget) => false;
 }
 
 class _AnyGlassMarker extends InheritedWidget {

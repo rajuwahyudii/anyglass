@@ -26,6 +26,8 @@ class AnyGlassThemeData with Diagnosticable {
     this.refraction = 10,
     this.solidInScrollables = true,
     this.ensureContrast = false,
+    this.liquidPress = false,
+    this.liquidControls = true,
   }) : assert(blur >= 0),
        assert(maxBlur >= 0),
        assert(tintOpacity >= 0 && tintOpacity <= 1),
@@ -101,6 +103,36 @@ class AnyGlassThemeData with Diagnosticable {
   /// for text-heavy surfaces over busy images.
   final bool ensureContrast;
 
+  /// Whether glass around a button reacts to touch like liquid, unless the
+  /// glass says otherwise. See [AnyGlass.liquidPress].
+  ///
+  /// Applies to Material buttons, `IconButton`, `FloatingActionButton` and
+  /// `CupertinoButton` only, so cards, dialogs and bars stay still. Off by
+  /// default. Turn it on to give every glass button the effect:
+  ///
+  /// ```dart
+  /// AnyGlassTheme(
+  ///   data: AnyGlassThemeData(liquidPress: true),
+  ///   child: MyApp(),
+  /// )
+  /// ```
+  ///
+  /// [AnyGlass.liquidPress]: ../anyglass/AnyGlass/liquidPress.html
+  final bool liquidPress;
+
+  /// Whether the thumbs of [AnyGlassSwitch], [AnyGlassSlider],
+  /// [AnyGlassSegmented] and [AnyGlassNavigationBar] turn into a clear
+  /// liquid lens while held, in the iOS style. Each control can override it
+  /// with its own `liquid` argument.
+  ///
+  /// On by default. When off, a held thumb only lifts a little.
+  ///
+  /// [AnyGlassSwitch]: ../anyglass/AnyGlassSwitch-class.html
+  /// [AnyGlassSlider]: ../anyglass/AnyGlassSlider-class.html
+  /// [AnyGlassSegmented]: ../anyglass/AnyGlassSegmented-class.html
+  /// [AnyGlassNavigationBar]: ../anyglass/AnyGlassNavigationBar-class.html
+  final bool liquidControls;
+
   /// Returns a copy with the given fields replaced.
   AnyGlassThemeData copyWith({
     double? blur,
@@ -117,6 +149,8 @@ class AnyGlassThemeData with Diagnosticable {
     double? refraction,
     bool? solidInScrollables,
     bool? ensureContrast,
+    bool? liquidPress,
+    bool? liquidControls,
   }) {
     return AnyGlassThemeData(
       blur: blur ?? this.blur,
@@ -133,6 +167,8 @@ class AnyGlassThemeData with Diagnosticable {
       refraction: refraction ?? this.refraction,
       solidInScrollables: solidInScrollables ?? this.solidInScrollables,
       ensureContrast: ensureContrast ?? this.ensureContrast,
+      liquidPress: liquidPress ?? this.liquidPress,
+      liquidControls: liquidControls ?? this.liquidControls,
     );
   }
 
@@ -162,6 +198,8 @@ class AnyGlassThemeData with Diagnosticable {
       refraction: lerpDouble(a.refraction, b.refraction, t)!,
       solidInScrollables: t < 0.5 ? a.solidInScrollables : b.solidInScrollables,
       ensureContrast: t < 0.5 ? a.ensureContrast : b.ensureContrast,
+      liquidPress: t < 0.5 ? a.liquidPress : b.liquidPress,
+      liquidControls: t < 0.5 ? a.liquidControls : b.liquidControls,
     );
   }
 
@@ -182,7 +220,9 @@ class AnyGlassThemeData with Diagnosticable {
         other.maxBlur == maxBlur &&
         other.refraction == refraction &&
         other.solidInScrollables == solidInScrollables &&
-        other.ensureContrast == ensureContrast;
+        other.ensureContrast == ensureContrast &&
+        other.liquidPress == liquidPress &&
+        other.liquidControls == liquidControls;
   }
 
   @override
@@ -201,6 +241,8 @@ class AnyGlassThemeData with Diagnosticable {
     refraction,
     solidInScrollables,
     ensureContrast,
+    liquidPress,
+    liquidControls,
   );
 
   @override
@@ -220,7 +262,9 @@ class AnyGlassThemeData with Diagnosticable {
       ..add(DoubleProperty('maxBlur', maxBlur))
       ..add(DoubleProperty('refraction', refraction))
       ..add(FlagProperty('solidInScrollables', value: solidInScrollables))
-      ..add(FlagProperty('ensureContrast', value: ensureContrast));
+      ..add(FlagProperty('ensureContrast', value: ensureContrast))
+      ..add(FlagProperty('liquidPress', value: liquidPress))
+      ..add(FlagProperty('liquidControls', value: liquidControls));
   }
 }
 

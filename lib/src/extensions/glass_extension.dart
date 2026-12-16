@@ -10,6 +10,7 @@ extension AnyGlassWidgetExtension on Widget {
   /// ```dart
   /// Text('Hello').glass(padding: EdgeInsets.all(16))
   /// IconButton(icon: Icon(Icons.add), onPressed: add).glass(shape: CircleBorder())
+  /// ElevatedButton(onPressed: go, child: Text('Go')).glass(liquidPress: true)
   /// ```
   Widget glass({
     Key? key,
@@ -23,6 +24,7 @@ extension AnyGlassWidgetExtension on Widget {
     double? rimOpacity,
     double? highlightOpacity,
     bool enabled = true,
+    bool? liquidPress,
   }) {
     return AnyGlass(
       key: key,
@@ -36,6 +38,7 @@ extension AnyGlassWidgetExtension on Widget {
       rimOpacity: rimOpacity,
       highlightOpacity: highlightOpacity,
       enabled: enabled,
+      liquidPress: liquidPress,
       child: this,
     );
   }

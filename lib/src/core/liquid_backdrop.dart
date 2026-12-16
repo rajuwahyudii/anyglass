@@ -152,15 +152,22 @@ class RenderLiquidBackdrop extends RenderProxyBox {
       return;
     }
     final dpr = _devicePixelRatio;
-    final origin = localToGlobal(Offset.zero);
-    final radius = _cornerRadius ?? math.min(size.width, size.height) / 2;
+    // The glass may be scaled (a press, a lifted lens), so map the whole
+    // rect, not just its origin.
+    final rect = MatrixUtils.transformRect(
+      getTransformTo(null),
+      Offset.zero & size,
+    );
+    final scale = size.width == 0 ? 1.0 : rect.width / size.width;
+    final radius =
+        (_cornerRadius ?? math.min(size.width, size.height) / 2) * scale;
 
     // Floats 0 and 1 are u_size, set by the engine.
     _shader
-      ..setFloat(2, origin.dx * dpr)
-      ..setFloat(3, origin.dy * dpr)
-      ..setFloat(4, size.width * dpr)
-      ..setFloat(5, size.height * dpr)
+      ..setFloat(2, rect.left * dpr)
+      ..setFloat(3, rect.top * dpr)
+      ..setFloat(4, rect.width * dpr)
+      ..setFloat(5, rect.height * dpr)
       ..setFloat(6, radius * dpr)
       ..setFloat(7, _refraction * dpr);
 

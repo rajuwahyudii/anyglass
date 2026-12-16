@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../core/anyglass.dart';
 import '../core/anyglass_quality.dart';
+import '../theme/anyglass_theme.dart';
+import 'liquid_thumb.dart';
 
-/// A slider whose thumb is a glass lens that grows while dragged.
+/// A slider with a white pill thumb that, while held, swells into a clear
+/// liquid lens over the track, stretches when dragged fast and wobbles back
+/// on release, in the iOS style (see [liquid]).
 ///
-/// The thumb asks for [AnyGlassQuality.liquid] by default, so it refracts
-/// on Impeller and is frosted elsewhere, including inside scroll views.
+/// The held lens refracts on Impeller, also inside scroll views, and is
+/// frosted elsewhere.
 class AnyGlassSlider extends StatefulWidget {
   /// Creates a slider.
   const AnyGlassSlider({
@@ -21,6 +25,7 @@ class AnyGlassSlider extends StatefulWidget {
     this.activeColor,
     this.thumbQuality = AnyGlassQuality.liquid,
     this.semanticLabel,
+    this.liquid,
   }) : assert(min < max),
        assert(value >= min && value <= max),
        assert(divisions == null || divisions > 0);
@@ -49,8 +54,12 @@ class AnyGlassSlider extends StatefulWidget {
   /// Color of the filled part of the track. Defaults to the primary color.
   final Color? activeColor;
 
-  /// Quality of the thumb glass.
+  /// Quality of the thumb glass at rest.
   final AnyGlassQuality thumbQuality;
+
+  /// Whether the thumb turns into a clear liquid lens while held. Null uses
+  /// [AnyGlassThemeData.liquidControls] (on).
+  final bool? liquid;
 
   /// Label read by screen readers.
   final String? semanticLabel;
@@ -60,10 +69,12 @@ class AnyGlassSlider extends StatefulWidget {
 }
 
 class _AnyGlassSliderState extends State<AnyGlassSlider> {
-  static const double _thumb = 28;
+  static const double _thumb = 38;
+  static const double _thumbHeight = 24;
   static const double _track = 6;
 
   bool _dragging = false;
+  bool _tapping = false;
 
   bool get _enabled => widget.onChanged != null;
 
@@ -90,7 +101,7 @@ class _AnyGlassSliderState extends State<AnyGlassSlider> {
 
   @override
   Widget build(BuildContext context) {
-    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final liquid = widget.liquid ?? AnyGlassTheme.of(context).liquidControls;
     final active = widget.activeColor ?? Theme.of(context).colorScheme.primary;
     final rtl = Directionality.maybeOf(context) == TextDirection.rtl;
     final percent = (_fraction * 100).round();
@@ -126,8 +137,13 @@ class _AnyGlassSliderState extends State<AnyGlassSlider> {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
+            // Tap and drag callbacks, not raw pointers: they are cancelled
+            // when a surrounding list starts to scroll, which ends the lens.
+            onTapDown: _enabled ? (_) => setState(() => _tapping = true) : null,
+            onTapCancel: () => setState(() => _tapping = false),
             onTapUp: _enabled
                 ? (d) {
+                    setState(() => _tapping = false);
                     final v = _valueAt(d.localPosition.dx, width, rtl);
                     widget.onChangeStart?.call(widget.value);
                     _emit(v);
@@ -136,7 +152,10 @@ class _AnyGlassSliderState extends State<AnyGlassSlider> {
                 : null,
             onHorizontalDragStart: _enabled
                 ? (d) {
-                    setState(() => _dragging = true);
+                    setState(() {
+                      _dragging = true;
+                      _tapping = false;
+                    });
                     widget.onChangeStart?.call(widget.value);
                     _emit(_valueAt(d.localPosition.dx, width, rtl));
                   }
@@ -157,6 +176,7 @@ class _AnyGlassSliderState extends State<AnyGlassSlider> {
                 width: width,
                 height: 48,
                 child: Stack(
+                  clipBehavior: Clip.none,
                   alignment: Alignment.centerLeft,
                   children: [
                     const Positioned(
@@ -181,18 +201,14 @@ class _AnyGlassSliderState extends State<AnyGlassSlider> {
                     ),
                     Positioned(
                       left: thumbLeft,
-                      child: AnimatedScale(
-                        scale: _dragging && !reduceMotion ? 1.45 : 1,
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 180),
-                        curve: Curves.easeOutBack,
-                        child: AnyGlass(
-                          shape: const CircleBorder(),
-                          quality: widget.thumbQuality,
-                          tintOpacity: _dragging ? 0.10 : 0.55,
-                          child: const SizedBox.square(dimension: _thumb),
-                        ),
+                      child: LiquidThumb(
+                        pressed: _dragging || _tapping,
+                        liquid: liquid,
+                        position: thumbLeft,
+                        width: _thumb,
+                        height: _thumbHeight,
+                        quality: widget.thumbQuality,
+                        grow: 0.5,
                       ),
                     ),
                   ],

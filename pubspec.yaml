@@ -1,11 +1,18 @@
 name: anyglass
 description: >-
-  Glass for any widget, Material or Cupertino, in one line. Frosted blur with
-  automatic fallbacks, an optional liquid refraction shader, and helpers for
-  bars, buttons, inputs, dialogs and sheets.
+  Glass for any Material or Cupertino widget in one line: frosted blur with
+  fallbacks, an optional liquid shader, and iOS-style liquid controls.
 version: 0.1.0
-# homepage: https://github.com/<you>/anyglass
-# repository: https://github.com/<you>/anyglass
+homepage: https://github.com/rajuwahyudii/anyglass
+repository: https://github.com/rajuwahyudii/anyglass
+issue_tracker: https://github.com/rajuwahyudii/anyglass/issues
+screenshots:
+  - description: Material and Cupertino widgets turned into glass with .glass().
+    path: screenshots/widgets.png
+  - description: iOS-style liquid slider thumb, held, refracting the track.
+    path: screenshots/liquid_controls.png
+  - description: The same widgets in dark mode.
+    path: screenshots/dark.png
 topics:
   - glass
   - glassmorphism

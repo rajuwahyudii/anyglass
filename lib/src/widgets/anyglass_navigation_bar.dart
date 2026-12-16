@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/anyglass.dart';
 import '../core/anyglass_quality.dart';
+import '../theme/anyglass_theme.dart';
+import 'liquid_thumb.dart';
 
 /// One destination of an [AnyGlassNavigationBar].
 @immutable
@@ -60,6 +62,7 @@ class AnyGlassNavigationBar extends StatefulWidget {
     this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 8),
     this.maxWidth = 520,
     this.height = 62,
+    this.liquid,
   }) : assert(destinations.length >= 2, 'Needs at least two destinations.'),
        assert(selectedIndex >= 0 && selectedIndex < destinations.length);
 
@@ -96,6 +99,11 @@ class AnyGlassNavigationBar extends StatefulWidget {
 
   /// Height of the bar.
   final double height;
+
+  /// Whether the lens turns clear and refracts while held, wobbling back on
+  /// release, in the iOS style. Null uses [AnyGlassThemeData.liquidControls]
+  /// (on).
+  final bool? liquid;
 
   @override
   State<AnyGlassNavigationBar> createState() => _AnyGlassNavigationBarState();
@@ -146,6 +154,7 @@ class _AnyGlassNavigationBarState extends State<AnyGlassNavigationBar> {
         widget.indicatorColor ??
         (dark ? const Color(0xFF8E8E93) : const Color(0xFFFFFFFF));
 
+    final liquid = widget.liquid ?? AnyGlassTheme.of(context).liquidControls;
     final dragging = _dragPosition != null;
     final position = _dragPosition ?? widget.selectedIndex.toDouble();
     var x = -1 + 2 * position / (_count - 1);
@@ -229,24 +238,18 @@ class _AnyGlassNavigationBarState extends State<AnyGlassNavigationBar> {
                               child: FractionallySizedBox(
                                 widthFactor: 1 / _count,
                                 heightFactor: 1,
-                                child: AnimatedScale(
-                                  scale: lifted ? 1.12 : 1,
-                                  duration: reduceMotion
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 180),
-                                  curve: Curves.easeOutBack,
-                                  child: AnyGlass(
-                                    shape: const StadiumBorder(),
-                                    quality: lifted
-                                        ? AnyGlassQuality.liquid
-                                        : widget.quality,
-                                    tint: lensColor,
-                                    tintOpacity: lifted
-                                        ? widget.indicatorOpacity * 0.4
-                                        : widget.indicatorOpacity,
-                                    rimOpacity: dark ? 0.35 : 0.9,
-                                    child: const SizedBox.expand(),
-                                  ),
+                                child: LiquidThumb(
+                                  pressed: lifted,
+                                  liquid: liquid,
+                                  position:
+                                      position * (width - 2 * _inset) / _count,
+                                  color: lensColor,
+                                  restOpacity: widget.indicatorOpacity,
+                                  pressedOpacity: widget.indicatorOpacity * 0.1,
+                                  rimOpacity: dark ? 0.35 : 0.9,
+                                  quality: widget.quality,
+                                  grow: 0.16,
+                                  shadow: false,
                                 ),
                               ),
                             ),

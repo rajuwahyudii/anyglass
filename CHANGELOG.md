@@ -1,5 +1,7 @@
 ## 0.1.0
 
+First release.
+
 * `AnyGlass` and the `.glass()` extension for every widget.
 * `AnyGlassBar`: `.glass()` on `AppBar`, `TabBar` and `CupertinoNavigationBar`
   keeps them usable as app bars.
@@ -17,3 +19,11 @@
   `AnyGlassPlaceholder`.
 * `showAnyGlassDialog`, `AnyGlassDialog`, `AnyGlassAlertDialog`,
   `showAnyGlassBottomSheet`, `anyGlassSnackBar`.
+* Optional liquid press effect: `AnyGlass.liquidPress` / `.glass(liquidPress:)`
+  and `AnyGlassThemeData.liquidPress` (buttons only). The glass swells, leans
+  toward the finger, lights up under it and refracts while pressed.
+* iOS-style liquid controls: the thumbs of `AnyGlassSwitch`, `AnyGlassSlider`,
+  `AnyGlassSegmented` and `AnyGlassNavigationBar` turn into a clear,
+  refracting lens while held, with spring and stretch. `liquid` on each
+  control, `AnyGlassThemeData.liquidControls` for the app (on by default).
+* `AnyGlassSegmented` can be dragged to pick a segment.

@@ -1,5 +1,7 @@
 anyglass-summary.md
 PROGRESS.md
+# Diagnostic page; imports package internals, not an example for users.
+example/lib/flicker_test.dart
 # Miscellaneous
 *.class
 *.log

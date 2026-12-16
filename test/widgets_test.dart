@@ -334,4 +334,113 @@ void main() {
       expect(find.text('Saved'), findsOneWidget);
     });
   });
+
+  group('liquid controls', () {
+    /// Tint opacity and x scale of the slider thumb.
+    (double, double) thumb(WidgetTester tester) {
+      final glass = find.descendant(
+        of: find.byType(AnyGlassSlider),
+        matching: find.byType(AnyGlass),
+      );
+      // The last glass is the thumb (track first).
+      final thumbGlass = glass.last;
+      final transform = tester.widget<Transform>(
+        find.ancestor(of: thumbGlass, matching: find.byType(Transform)).first,
+      );
+      return (
+        tester.widget<AnyGlass>(thumbGlass).tintOpacity!,
+        transform.transform.storage[0],
+      );
+    }
+
+    Widget slider({bool? liquid}) => StatefulBuilder(
+      builder: (context, setState) {
+        return AnyGlassSlider(value: 0.2, liquid: liquid, onChanged: (_) {});
+      },
+    );
+
+    testWidgets('slider thumb turns into a clear lens while held', (
+      tester,
+    ) async {
+      await tester.pumpWidget(app(slider()));
+      final (restTint, restScale) = thumb(tester);
+      expect(restTint, greaterThan(0.9));
+      expect(restScale, 1);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(AnyGlassSlider)),
+      );
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final (heldTint, heldScale) = thumb(tester);
+      expect(heldTint, lessThan(0.2));
+      expect(heldScale, greaterThan(1.3));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      final (endTint, endScale) = thumb(tester);
+      expect(endTint, closeTo(restTint, 0.01));
+      expect(endScale, closeTo(1, 0.01));
+    });
+
+    testWidgets('liquid: false keeps the thumb white', (tester) async {
+      await tester.pumpWidget(app(slider(liquid: false)));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(AnyGlassSlider)),
+      );
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final (heldTint, heldScale) = thumb(tester);
+      expect(heldTint, greaterThan(0.9));
+      expect(heldScale, lessThan(1.3));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('theme can turn it off', (tester) async {
+      await tester.pumpWidget(
+        app(
+          AnyGlassTheme(
+            data: const AnyGlassThemeData(liquidControls: false),
+            child: slider(),
+          ),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(AnyGlassSlider)),
+      );
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(thumb(tester).$1, greaterThan(0.9));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('segmented: slide the indicator to pick a segment', (
+      tester,
+    ) async {
+      var value = 'a';
+      await tester.pumpWidget(
+        app(
+          StatefulBuilder(
+            builder: (context, setState) => AnyGlassSegmented<String>(
+              segments: const {'a': Text('A'), 'b': Text('B'), 'c': Text('C')},
+              selected: value,
+              onChanged: (v) => setState(() => value = v),
+            ),
+          ),
+        ),
+      );
+      await tester.timedDrag(
+        find.text('A'),
+        const Offset(200, 0),
+        const Duration(milliseconds: 300),
+      );
+      await tester.pumpAndSettle();
+      expect(value, 'c');
+    });
+  });
 }

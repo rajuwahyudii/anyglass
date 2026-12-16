@@ -49,9 +49,9 @@ Ini perlu diingat saat mengubah cara blur dibuat.
 
 ## Langkah berikutnya
 
-- [ ] Hapus [example/lib/flicker_test.dart](example/lib/flicker_test.dart) setelah semua kedipan dipastikan beres. File ini mengimpor file internal paket.
+- [ ] Hapus [example/lib/flicker_test.dart](example/lib/flicker_test.dart) setelah semua kedipan dipastikan beres. File ini mengimpor file internal paket. Sudah dikecualikan dari paket lewat `.pubignore`, jadi tidak ikut dipublikasi.
 - [ ] Opsional: stretch versi `anyglass` (skala dengan `Transform`) supaya list tetap meregang tanpa mematikan blur.
 - [ ] Opsional: opsi agar glass di dalam glass tetap ber-blur.
 - [ ] Belum dibuat jadi glass: popup menu, dropdown menu, tooltip.
-- [ ] Golden test dan GIF sebelum/sesudah untuk README.
-- [ ] Sebelum publish: isi `homepage`/`repository` di `pubspec.yaml` dan ganti "the anyglass authors" di `LICENSE`.
+- [ ] Golden test dan GIF sebelum/sesudah untuk README. (Screenshot statis sudah ada di `screenshots/`.)
+- [x] Sebelum publish: `homepage`/`repository` diisi (github.com/rajuwahyudii/anyglass), `LICENSE` atas nama rajuwahyudii.

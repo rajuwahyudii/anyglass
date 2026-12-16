@@ -406,4 +406,128 @@ void main() {
       );
     });
   });
+
+  group('liquidPress', () {
+    /// Scale on x of the press transform inside the first AnyGlass, or null
+    /// when the glass has no press transform.
+    double? pressScale(WidgetTester tester) {
+      final transforms = find.descendant(
+        of: find.byType(AnyGlass).first,
+        matching: find.byWidgetPredicate(
+          (w) => w is Transform && w.alignment == Alignment.center,
+        ),
+      );
+      if (transforms.evaluate().isEmpty) return null;
+      return tester.widget<Transform>(transforms.first).transform.storage[0];
+    }
+
+    Widget button({bool? liquidPress, VoidCallback? onPressed}) =>
+        ElevatedButton(
+          onPressed: onPressed,
+          child: const Text('Go'),
+        ).glass(shape: const StadiumBorder(), liquidPress: liquidPress);
+
+    testWidgets('off by default', (tester) async {
+      await tester.pumpWidget(app(button(onPressed: () {})));
+      expect(pressScale(tester), isNull);
+    });
+
+    testWidgets('swells while pressed, settles back, keeps the tap', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        app(button(liquidPress: true, onPressed: () => taps++)),
+      );
+      expect(pressScale(tester), 1);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Go')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(pressScale(tester), greaterThan(1));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(pressScale(tester), closeTo(1, 0.001));
+      expect(taps, 1);
+    });
+
+    testWidgets('leans toward the finger', (tester) async {
+      await tester.pumpWidget(app(button(liquidPress: true, onPressed: () {})));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Go')),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
+      final t = tester
+          .widget<Transform>(
+            find.descendant(
+              of: find.byType(AnyGlass),
+              matching: find.byWidgetPredicate(
+                (w) => w is Transform && w.alignment == Alignment.center,
+              ),
+            ),
+          )
+          .transform;
+      expect(t.getTranslation().x, greaterThan(0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('theme turns it on for buttons only', (tester) async {
+      await tester.pumpWidget(
+        app(
+          AnyGlassTheme(
+            data: const AnyGlassThemeData(liquidPress: true),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Panel').glass(),
+                button(onPressed: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      final pressTransforms = find.byWidgetPredicate(
+        (w) => w is Transform && w.alignment == Alignment.center,
+      );
+      expect(
+        find.ancestor(of: find.text('Panel'), matching: pressTransforms),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: find.text('Go'), matching: pressTransforms),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('disabled buttons stay still', (tester) async {
+      await tester.pumpWidget(app(button(liquidPress: true)));
+      expect(pressScale(tester), isNull);
+    });
+
+    testWidgets('reduce motion: no movement', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: Center(child: button(liquidPress: true, onPressed: () {})),
+            ),
+          ),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Go')),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(pressScale(tester), 1);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  });
 }
