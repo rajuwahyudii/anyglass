@@ -260,6 +260,15 @@ In debug mode `anyglass` prints a hint when it detects this case.
 
 ## Limitations
 
+- anyglass uses `package:flutter/material.dart` and
+  `package:flutter/cupertino.dart`, which Flutter 3.50 deprecates in favor of
+  `material_ui` and `cupertino_ui`. Their widget and theme types are separate,
+  so anyglass recognizes buttons and reads themes from the framework
+  libraries. If your app has moved to `material_ui`, wrap it in
+  `MaterialUiCompatibilityBridge` so anyglass reads your theme; the button
+  tweaks (shape-hugging glass, the theme's `liquidPress`) then only apply to
+  framework buttons. A `material_ui` version of anyglass will follow once most
+  apps have moved.
 - `liquid` is experimental and needs Impeller; elsewhere it falls back to
   `frosted`. Inside scroll views it is only used while a control or a
   `liquidPress` button is held, since only then is the glass repainted

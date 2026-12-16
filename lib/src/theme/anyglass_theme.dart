@@ -1,6 +1,9 @@
 import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart';
+// Material and Cupertino stay on the framework libraries until apps move to
+// material_ui / cupertino_ui; their types are not shared. See README.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../core/anyglass_quality.dart';

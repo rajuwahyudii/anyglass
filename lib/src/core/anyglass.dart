@@ -1,7 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+// Material and Cupertino stay on the framework libraries until apps move to
+// material_ui / cupertino_ui; their types are not shared. See README.
+// ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' show CupertinoButton;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../theme/anyglass_theme.dart';

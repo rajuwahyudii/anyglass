@@ -2,7 +2,7 @@ name: anyglass
 description: >-
   Glass for any Material or Cupertino widget in one line: frosted blur with
   fallbacks, an optional liquid shader, and iOS-style liquid controls.
-version: 0.1.0
+version: 0.1.1
 homepage: https://github.com/rajuwahyudii/anyglass
 repository: https://github.com/rajuwahyudii/anyglass
 issue_tracker: https://github.com/rajuwahyudii/anyglass/issues

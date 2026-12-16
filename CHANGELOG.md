@@ -1,3 +1,12 @@
+## 0.1.1
+
+* Clean static analysis on Flutter 3.50, which deprecates
+  `package:flutter/material.dart` and `package:flutter/cupertino.dart` in
+  favor of `material_ui` and `cupertino_ui`. anyglass keeps using the
+  framework libraries for now, because their types are not shared with the
+  new packages: moving would break apps that still import
+  `package:flutter/material.dart`. Nothing changes for users.
+
 ## 0.1.0
 
 First release.
